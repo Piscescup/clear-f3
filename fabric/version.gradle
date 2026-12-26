@@ -2,11 +2,8 @@ import com.replaymod.gradle.preprocess.PreprocessTask
 import org.gradle.jvm.tasks.Jar
 
 def targetVersion = project.minecraft_version.toString()
-def parts = targetVersion.tokenize('.').collect { it as int }
-def mc = parts[0] * 10000 + parts[1] * 100 + (parts.size() > 2 ? parts[2] : 0)
 def javaRelease = project.java_version as int
 def unobfuscated = mc >= 260100
-def coreVersion = targetVersion == '26.3'
 
 apply plugin: unobfuscated ? 'net.fabricmc.fabric-loom' : 'net.fabricmc.fabric-loom-remap'
 apply plugin: 'com.replaymod.preprocess'
@@ -19,12 +16,9 @@ tasks.withType(Jar).configureEach {
     archiveVersion = ''
 }
 
-java {
-    // Java 21 can also produce the Java 17 bytecode required by older games.
-    toolchain.languageVersion = JavaLanguageVersion.of(Math.max(javaRelease, 21))
-}
-tasks.withType(JavaCompile).configureEach {
-    options.release = javaRelease
+def installableJar = tasks.named(unobfuscated ? 'jar' : 'remapJar', Jar).flatMap { it.archiveFile }
+parent.tasks.named('buildAndGather', Sync) {
+    from installableJar
 }
 
 def sharedJava = rootProject.file('common/src/main/java')
@@ -39,6 +33,24 @@ if (coreVersion) {
 }
 
 sourceSets.main.resources.exclude '.cache/**'
+
+// Export named Java sources, never Loom's compiled classes or Fabric entrypoints.
+// The main version already has the original common directory available directly.
+if (!coreVersion) {
+    def commonOutput = layout.buildDirectory.dir('common-sources')
+    def exportSources = tasks.register('exportCommonSources', Sync) {
+        dependsOn 'preprocessCode'
+        from sourceSets.main.java
+        include 'io/github/piscescup/mc/**'
+        into commonOutput
+    }
+    configurations.consumable('commonSources') {
+        outgoing.artifact(commonOutput) {
+            type = 'directory'
+            builtBy exportSources
+        }
+    }
+}
 
 tasks.withType(PreprocessTask).configureEach {
     notCompatibleWithConfigurationCache('The preprocessor retains a Gradle project reference.')
@@ -92,9 +104,7 @@ fabricApi {
 }
 
 def metadata = [version: project.version.toString(), loader_version: loader_version,
-                minecraft_dependency: minecraft_dependency, java_version: javaRelease.toString(),
-                java_compatibility: "JAVA_${javaRelease}",
-                debug_overlay_mixin: mc < 12109 ? 'client.LegacyDebugScreenOverlayMixin' : 'client.DebugScreenOverlayMixin']
+                minecraft_dependency: minecraft_dependency, java_version: javaRelease.toString()] + mixinMetadata
 processResources {
     inputs.properties metadata
     inputs.property 'mc', mc

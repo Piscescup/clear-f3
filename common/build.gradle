@@ -19,7 +19,7 @@ repositories {
 }
 
 dependencies {
-    minecraft "com.mojang:minecraft:${minecraft_version}"
+    minecraft "com.mojang:minecraft:${rootProject.mainMinecraft}"
 
     // Only the Mixin APIs are needed; common has no loader entrypoint or runtime dependency.
     compileOnly "net.fabricmc:sponge-mixin:${mixin_version}"

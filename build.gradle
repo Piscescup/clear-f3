@@ -1,3 +1,17 @@
+buildscript {
+    repositories {
+        maven {
+            url = 'https://maven.fallenbreath.me/jitpack'
+            content { includeGroupAndSubgroups 'com.github' }
+        }
+        maven { url = 'https://jitpack.io' }
+        mavenCentral()
+    }
+    dependencies {
+        classpath "com.github.Fallen-Breath.preprocessor:preprocessor:${preprocessor_version}"
+    }
+}
+
 plugins {
     id 'base'
     id 'net.fabricmc.fabric-loom' version "${loom_version}" apply false
@@ -5,8 +19,14 @@ plugins {
     id 'net.neoforged.moddev' version "${moddev_version}" apply false
 }
 
+ext.mainMinecraft = file('fabric/versions/mainProject').text.trim()
+ext.minecraftCode = { String version ->
+    def parts = version.tokenize('.').collect { it as int }
+    parts[0] * 10000 + parts[1] * 100 + (parts.size() > 2 ? parts[2] : 0)
+}
+
 subprojects {
-    if (project.path == ':fabric') {
+    if (project.path in [':fabric', ':neoforge']) {
         apply plugin: 'base'
         return
     }
@@ -25,14 +45,18 @@ subprojects {
         mavenCentral()
     }
 
+    def javaRelease = project.path == ':common' ? 25 : project.java_version as int
+    // Legacy Loom uses JDK 21 with --release 17. NeoForm and legacy ModLauncher
+    // also use the target JDK to generate game artifacts and launch clients.
+    def toolchainVersion = project.parent.path == ':fabric' ? Math.max(javaRelease, 21) : javaRelease
     java {
-        toolchain.languageVersion = JavaLanguageVersion.of(25)
+        toolchain.languageVersion = JavaLanguageVersion.of(toolchainVersion)
         withSourcesJar()
     }
 
     tasks.withType(JavaCompile).configureEach {
         options.encoding = 'UTF-8'
-        options.release = 25
+        options.release = javaRelease
     }
 
     tasks.withType(Jar).configureEach {
@@ -48,6 +72,18 @@ subprojects {
                 from components.java
             }
         }
+    }
+
+    if (project.parent != rootProject) {
+        if (project.minecraft_version != project.name) {
+            throw new GradleException("Minecraft version does not match ${project.path}")
+        }
+        ext.mc = rootProject.minecraftCode(project.name)
+        ext.coreVersion = project.name == rootProject.mainMinecraft
+        ext.mixinMetadata = [
+            java_compatibility: "JAVA_${javaRelease}",
+            debug_overlay_mixin: mc < 12109 ? 'client.LegacyDebugScreenOverlayMixin' : 'client.DebugScreenOverlayMixin'
+        ]
     }
 }
 

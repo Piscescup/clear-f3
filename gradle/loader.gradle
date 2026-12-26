@@ -1,0 +1,25 @@
+// Only version projects produce installable mods. Each one supplies its own archive provider.
+def versions = childProjects.values().collect { it.path }
+def loader = project.name
+
+tasks.register('buildAndGather', Sync) {
+    group = 'build'
+    description = "Build and gather all ${loader} versions."
+    dependsOn versions.collect { "${it}:build" }
+    into rootProject.layout.buildDirectory.dir("releases/${loader}")
+    duplicatesStrategy = DuplicatesStrategy.FAIL
+}
+
+tasks.named('build') {
+    dependsOn 'buildAndGather'
+}
+
+tasks.named('clean') {
+    dependsOn versions.collect { "${it}:clean" }
+}
+
+tasks.register('runClient') {
+    group = loader
+    description = "Run the Minecraft ${rootProject.mainMinecraft} ${loader} client."
+    dependsOn ":${loader}:${rootProject.mainMinecraft}:runClient"
+}

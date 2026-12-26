@@ -23,7 +23,7 @@ This file summarizes the features and configuration of each Clear F3 version.
 #### Platforms and builds
 
 - Runs on the client in singleplayer and multiplayer.
-- Includes 14 Fabric build targets from 1.20.1 through 26.3, plus NeoForge 26.3.
+- Provides separate Fabric and NeoForge builds for 14 Minecraft targets from 1.20.1 through 26.3.
 
 ---
 
@@ -44,4 +44,4 @@ This file summarizes the features and configuration of each Clear F3 version.
 #### 平台与构建
 
 - 仅在客户端运行，可用于单人游戏和多人服务器。
-- 提供从 1.20.1 到 26.3 的 14 个 Fabric 构建目标，以及 NeoForge 26.3。
+- Fabric 与 NeoForge 各提供从 1.20.1 到 26.3 的 14 个构建目标。

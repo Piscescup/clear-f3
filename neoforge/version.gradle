@@ -1,0 +1,171 @@
+import com.replaymod.gradle.preprocess.PreprocessTask
+import net.neoforged.moddevgradle.dsl.ModModel
+import java.nio.file.Files
+
+def targetVersion = minecraft_version.toString()
+def loader = project(':neoforge')
+def loaderJava = loader.file('src/main/java')
+def loaderResources = loader.file('src/main/resources')
+def legacyDescriptor = mc < 12005
+def forge47 = mc == 12001
+// 20.2–20.6 only expose additions to the vanilla columns. From 1.21.9
+// onwards the debug registration event cannot replace existing entries.
+def useDebugText = forge47 || (mc >= 12100 && mc < 12109)
+
+// Both loaders use the Minecraft version as the project name. Give them
+// distinct module identities so Gradle can resolve the mapped source variant.
+group = "${rootProject.group}.neoforge"
+apply plugin: forge47 ? 'net.neoforged.moddev.legacyforge' : 'net.neoforged.moddev'
+if (mc == 12002) {
+    apply from: file('metadata.gradle')
+}
+if (mc in [12004, 12006]) {
+    // Minecraft pins both Log4j libraries. The old unsafe POM also requests
+    // 2.11.+, forcing a version-list lookup even with all game files cached.
+    dependencies.components.withModule('net.minecraftforge:unsafe') {
+        allVariants {
+            withDependencies { deps ->
+                deps.removeAll {
+                    it.group == 'org.apache.logging.log4j' && it.versionConstraint.requiredVersion == '2.11.+'
+                }
+            }
+        }
+    }
+}
+
+base.archivesName = "clean-f3-v${rootProject.version}-mc-${targetVersion}-neoforge-${neoforge_version}"
+tasks.withType(Jar).configureEach {
+    archiveVersion = ''
+}
+
+// Loader code only needs conditionals. The full mapping plugin requires Loom.
+def preprocessJava = { String name, File source ->
+    tasks.register("preprocess${name.capitalize()}", PreprocessTask) {
+        keywords.put('.java', PreprocessTask.getDEFAULT_KEYWORDS())
+        vars.put('MC', project.mc)
+        vars.put('DEBUG_TEXT', useDebugText ? 1 : 0)
+        entry(files(source), layout.buildDirectory.dir("preprocessed/${name}").get().asFile,
+            file("src/overwrites/${name}"))
+        notCompatibleWithConfigurationCache('The preprocessor retains a Gradle project reference.')
+    }
+}
+
+// Compile the version's named common sources against NeoForge's patched Minecraft.
+// The mapped source directory carries the preprocess dependency, not a Fabric mod dependency.
+if (coreVersion) {
+    sourceSets.main.java.srcDirs(rootProject.file('common/src/main/java'), loaderJava)
+} else {
+    configurations.create('commonSources') {
+        canBeConsumed = false
+    }
+    dependencies {
+        commonSources project(path: ":fabric:${targetVersion}", configuration: 'commonSources')
+    }
+    sourceSets.main.java.srcDir(configurations.commonSources)
+
+    if (!forge47) {
+        sourceSets.main.java.srcDir(preprocessJava('loader', loaderJava))
+    }
+}
+
+if (useDebugText) {
+    sourceSets.main.java.exclude 'io/github/piscescup/mc/clear_f3/mixin/**'
+}
+
+sourceSets.main.resources {
+    srcDirs loaderResources, rootProject.file('common/src/main/resources'), rootProject.file('common/src/generated/resources')
+    exclude '.cache/**', 'clear_f3.accesswidener'
+    if (useDebugText) {
+        exclude 'clear_f3.mixins.json'
+    }
+}
+
+if (forge47) {
+    legacyForge.enable {
+        neoForgeVersion = "${targetVersion}-${neoforge_version}"
+    }
+} else {
+    neoForge.version = neoforge_version
+}
+
+def modDev = forge47 ? legacyForge : neoForge
+// Use a separate launch model so these classes never enter the normal client or JAR.
+def smokeSources = sourceSets.create('smokeTest') {
+    java.srcDir(preprocessJava('smokeTest', loader.file('src/smokeTest/java')))
+    compileClasspath = sourceSets.main.compileClasspath + sourceSets.main.output
+}
+def testMod = objects.newInstance(ModModel, 'clear_f3')
+testMod.sourceSet(sourceSets.main)
+testMod.sourceSet(smokeSources)
+def smokeDirectory = layout.buildDirectory.dir('smokeTest')
+configure(modDev) {
+    runs {
+        client {
+            client()
+            gameDirectory = loader.layout.projectDirectory.dir("run/${targetVersion}")
+            ideName = "NeoForge ${targetVersion} Client"
+        }
+        smokeTest {
+            type = project.mc >= 12104 ? 'clientData' : 'data'
+            gameDirectory = smokeDirectory
+            loadedMods = [testMod]
+            programArguments.addAll('--mod', 'clear_f3', '--all', '--output', 'generated')
+            systemProperty 'java.awt.headless', 'true'
+            disableIdeRun()
+        }
+    }
+    mods {
+        clear_f3 {
+            sourceSet sourceSets.main
+        }
+    }
+}
+
+// A successful data run alone does not prove FML found our test subscriber.
+def smokeResult = smokeDirectory.map { it.file('clear_f3.passed').asFile }
+tasks.named('runSmokeTest') {
+    group = 'verification'
+    doFirst { Files.deleteIfExists(smokeResult.get().toPath()) }
+    doLast {
+        if (!smokeResult.get().isFile()) {
+            throw new GradleException("Clear F3 smoke test did not run on ${targetVersion}")
+        }
+    }
+}
+
+def installableJar = tasks.named(forge47 ? 'reobfJar' : 'jar', Jar).flatMap { it.archiveFile }
+parent.tasks.named('buildAndGather', Sync) {
+    from installableJar
+}
+
+def metadata = [
+    version: rootProject.version.toString(),
+    minecraft_version_range: minecraft_version_range,
+    neoforge_version_range: neoforge_version_range,
+    fml_version_range: fml_version_range,
+    icon_key: mc >= 260100 ? 'iconFile' : 'logoFile',
+    loader_id: forge47 ? 'forge' : 'neoforge',
+    required_dependency: mc <= 12002 ? 'mandatory = true' : 'type = "required"',
+    mixins: useDebugText ? '' : '[[mixins]]\nconfig = "clear_f3.mixins.json"\n',
+    display_test: legacyDescriptor ? 'displayTest = "IGNORE_ALL_VERSION"\n\n' : ''
+]
+processResources {
+    inputs.properties metadata
+    inputs.properties mixinMetadata
+    inputs.property 'legacyDescriptor', legacyDescriptor
+    filesMatching('META-INF/neoforge.mods.toml') {
+        expand metadata
+        if (legacyDescriptor) {
+            name = 'mods.toml'
+        }
+    }
+    filesMatching('clear_f3.mixins.json') {
+        expand mixinMetadata
+    }
+}
+
+publishing.publications.named('mavenJava') {
+    groupId = rootProject.group
+    artifactId = 'clear-f3-neoforge'
+    version = "${rootProject.version}+mc${targetVersion}"
+}
