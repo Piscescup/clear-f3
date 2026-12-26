@@ -49,7 +49,7 @@ Clear F3 将位置、内存、渲染、光照、目标对象等调试信息整�
 | --- | --- | --- |
 | [Fabric Loader](https://fabricmc.net/use/installer/) | Fabric | 当前构建配置要求 `0.20.1` 或更新版本。 |
 | [Fabric API](https://modrinth.com/mod/fabric-api) | Fabric | 必需，使用与 Minecraft 版本匹配的构建。 |
-| [NeoForge](https://neoforged.net/) | NeoForge | 适用于 Minecraft 26.3 的兼容构建，当前最低版本为 `26.3.0.26-beta`。 |
+| [NeoForge](https://neoforged.net/) | NeoForge | 使用与游戏版本匹配的加载器，最低版本见 [NeoForge 版本表](DEVELOPMENT.md#neoforge)。 |
 | [Mod Menu](https://modrinth.com/mod/modmenu) | Fabric | 可选，提供模组列表中的配置界面入口。 |
 
 **Clear F3 安装在客户端即可。** 独立服务器无需安装本模组。
@@ -60,10 +60,9 @@ Clear F3 将位置、内存、渲染、光照、目标对象等调试信息整�
 
 | 加载器 | Minecraft 构建目标 | 最低 Java 版本 |
 | --- | --- | --- |
-| Fabric | `1.20.1`、`1.20.2`、`1.20.4` | 17 |
-| Fabric | `1.20.6`、`1.21.1`、`1.21.3`、`1.21.4`、`1.21.5`、`1.21.8`、`1.21.10`、`1.21.11` | 21 |
-| Fabric | `26.1.2`、`26.2`、`26.3` | 25 |
-| NeoForge | `26.3` | 25 |
+| Fabric、NeoForge | `1.20.1`、`1.20.2`、`1.20.4` | 17 |
+| Fabric、NeoForge | `1.20.6`、`1.21.1`、`1.21.3`、`1.21.4`、`1.21.5`、`1.21.8`、`1.21.10`、`1.21.11` | 21 |
+| Fabric、NeoForge | `26.1.2`、`26.2`、`26.3` | 25 |
 
 ## 安装
 

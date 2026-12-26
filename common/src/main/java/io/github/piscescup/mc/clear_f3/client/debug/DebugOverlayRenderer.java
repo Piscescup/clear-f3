@@ -3,8 +3,6 @@ package io.github.piscescup.mc.clear_f3.client.debug;
 import com.mojang.blaze3d.platform.Window;
 //#if MC>=260300
 import com.mojang.renderpearl.api.pipeline.ColorTargetState;
-//#endif
-//#if MC>=260300
 import com.mojang.renderpearl.api.pipeline.RenderPipeline;
 //#endif
 import io.github.piscescup.mc.clear_f3.ClearF3References;
@@ -48,17 +46,15 @@ public final class DebugOverlayRenderer {
     private static final int ACCENT_WIDTH = 2;
 
     /**
-     * The opaque GUI pipeline that replaces the destination color of accent lines.
+     * The opaque GUI pipeline registered by each loader for the accent lines.
      * <p>
      * The vanilla GUI shaders are retained, while color blending is disabled.
      */
     //#if MC>=260300
-    private static final RenderPipeline ACCENT_PIPELINE = RenderPipelines.register(
-        RenderPipeline.builder(RenderPipelines.GUI_SNIPPET)
-            .withLocation(ClearF3References.id("pipeline/debug_accent"))
-            .withColorTargetState(ColorTargetState.DEFAULT)
-            .build()
-    );
+    public static final RenderPipeline ACCENT_PIPELINE = RenderPipeline.builder(RenderPipelines.GUI_SNIPPET)
+        .withLocation(ClearF3References.id("pipeline/debug_accent"))
+        .withColorTargetState(ColorTargetState.DEFAULT)
+        .build();
     //#endif
 
     /**

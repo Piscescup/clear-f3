@@ -27,10 +27,13 @@ rootProject.name = 'clear-f3'
 
 include 'common', 'fabric', 'neoforge'
 
-def fabricVersions = new JsonSlurper().parse(file('fabric/versions.json')).versions
-fabricVersions.each { String minecraftVersion ->
-    include ":fabric:${minecraftVersion}"
-    def versionProject = project(":fabric:${minecraftVersion}")
-    versionProject.projectDir = file("fabric/versions/${minecraftVersion}")
-    versionProject.buildFileName = '../../version.gradle'
+['fabric', 'neoforge'].each { loader ->
+    def versions = new JsonSlurper().parse(file("${loader}/versions.json")).versions
+    versions.each { String minecraftVersion ->
+        def path = ":${loader}:${minecraftVersion}"
+        include path
+        def versionProject = project(path)
+        versionProject.projectDir = file("${loader}/versions/${minecraftVersion}")
+        versionProject.buildFileName = '../../version.gradle'
+    }
 }

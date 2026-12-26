@@ -1,0 +1,82 @@
+import groovy.json.JsonSlurper
+import org.gradle.api.artifacts.repositories.RepositoryResourceAccessor
+import java.util.zip.ZipInputStream
+import javax.inject.Inject
+
+// NeoForge 20.2 predates Gradle module metadata. Read the launch libraries
+// from the published userdev bundle so they stay in sync with its patches.
+@CacheableRule
+abstract class NeoForge20Metadata implements ComponentMetadataRule {
+    @Inject abstract RepositoryResourceAccessor getResources()
+
+    void execute(ComponentMetadataContext context) {
+        def module = context.details
+        def version = module.id.version
+        def base = "neoforge-${version}"
+        def userdev = "${base}-userdev.jar"
+        def config
+        resources.withResource("net/neoforged/neoforge/${version}/${userdev}") { input ->
+            new ZipInputStream(input).withCloseable { zip ->
+                for (def entry = zip.nextEntry; entry != null; entry = zip.nextEntry) {
+                    if (entry.name == 'config.json') {
+                        config = new JsonSlurper().parse(zip.readAllBytes())
+                        break
+                    }
+                }
+            }
+        }
+        if (config == null) throw new GradleException("Missing config.json in ${userdev}")
+
+        ['bundle', 'config', 'module-path'].each { role ->
+            module.addVariant("moddev-${role}") {
+                withCapabilities { addCapability('net.neoforged', "neoforge-moddev-${role}", version) }
+                if (role == 'module-path') {
+                    withDependencies { deps -> config.modules.each { deps.add(it) } }
+                } else {
+                    withFiles { addFile(userdev) }
+                }
+            }
+        }
+        module.addVariant('gameLibraries') {
+            withCapabilities {
+                removeCapability('net.neoforged', 'neoforge')
+                addCapability('net.neoforged', 'neoforge-dependencies', version)
+            }
+            withDependencies { deps ->
+                deps.add('net.neoforged:minecraft-dependencies:1.20.2')
+                config.libraries.each { deps.add(it) }
+            }
+        }
+        module.withVariant('sources') {
+            withDependencies { clear() }
+        }
+        module.withVariant('runtime') {
+            withDependencies { clear() }
+            withFiles {
+                removeAllFiles()
+                addFile("${base}-universal.jar")
+            }
+        }
+    }
+}
+
+dependencies.components.withModule('net.neoforged:neoforge', NeoForge20Metadata)
+
+// FML 1 uses the ModLauncher 10.0 API supplied by userdev. The transformer
+// also requests 10.1, which removed LamdbaExceptionUtils used by this FML.
+dependencies.components.withModule('net.neoforged.accesstransformers:at-modlauncher') {
+    allVariants {
+        withDependencies { deps ->
+            deps.removeAll { it.group == 'cpw.mods' && it.name == 'modlauncher' }
+        }
+    }
+}
+
+// FML and ModLauncher upgrade Minecraft's logging libraries on this target.
+dependencies.components.withModule('net.neoforged:minecraft-dependencies') {
+    allVariants {
+        withDependencies { deps ->
+            deps.removeAll { it.name in ['slf4j-api', 'log4j-api', 'log4j-core'] }
+        }
+    }
+}

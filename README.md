@@ -49,7 +49,7 @@ The mod runs on the client and works in singleplayer and multiplayer. It uses th
 | --- | --- | --- |
 | [Fabric Loader](https://fabricmc.net/use/installer/) | Fabric builds | `0.20.1` or newer, as declared by the current build configuration. |
 | [Fabric API](https://modrinth.com/mod/fabric-api) | Fabric builds | Required; use a build matching your Minecraft version. |
-| [NeoForge](https://neoforged.net/) | NeoForge builds | A compatible Minecraft 26.3 build; the current minimum is `26.3.0.26-beta`. |
+| [NeoForge](https://neoforged.net/) | NeoForge builds | Install the loader for your exact Minecraft version. See the [NeoForge version table](docs/DEVELOPMENT.md#neoforge) for the minimum builds. |
 | [Mod Menu](https://modrinth.com/mod/modmenu) | Fabric builds | Optional; adds a configuration entry in the mod list. |
 
 **Install Clear F3 on the client.** A dedicated server does not need the mod.
@@ -60,10 +60,9 @@ The following targets are enabled in the current build configuration.
 
 | Loader | Minecraft build targets | Minimum Java |
 | --- | --- | --- |
-| Fabric | `1.20.1`, `1.20.2`, `1.20.4` | 17 |
-| Fabric | `1.20.6`, `1.21.1`, `1.21.3`, `1.21.4`, `1.21.5`, `1.21.8`, `1.21.10`, `1.21.11` | 21 |
-| Fabric | `26.1.2`, `26.2`, `26.3` | 25 |
-| NeoForge | `26.3` | 25 |
+| Fabric, NeoForge | `1.20.1`, `1.20.2`, `1.20.4` | 17 |
+| Fabric, NeoForge | `1.20.6`, `1.21.1`, `1.21.3`, `1.21.4`, `1.21.5`, `1.21.8`, `1.21.10`, `1.21.11` | 21 |
+| Fabric, NeoForge | `26.1.2`, `26.2`, `26.3` | 25 |
 
 
 ## Installation
