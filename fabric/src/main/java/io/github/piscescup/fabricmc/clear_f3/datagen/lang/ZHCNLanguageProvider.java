@@ -79,6 +79,7 @@ public final class ZHCNLanguageProvider extends FabricLanguageProvider {
         translations.add("clear_f3.gui.keybind_hint", "点击后按键或鼠标键，Esc 清除绑定。");
         translations.add("clear_f3.message.enabled", "Clear F3 已开启");
         translations.add("clear_f3.message.disabled", "Clear F3 已关闭（使用原版 F3）");
+        translations.add("clear_f3.message.hidden_panels", "未显示的面板：%s");
         translations.add("clear_f3.group.position", "位置");
         translations.add("clear_f3.group.memory", "内存");
         translations.add("clear_f3.group.light", "光照");

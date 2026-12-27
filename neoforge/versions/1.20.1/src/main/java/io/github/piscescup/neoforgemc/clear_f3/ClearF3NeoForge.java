@@ -10,6 +10,7 @@ import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.ConfigScreenHandler;
 import net.minecraftforge.client.event.CustomizeGuiOverlayEvent;
 import net.minecraftforge.client.event.RegisterKeyMappingsEvent;
+import net.minecraftforge.client.settings.KeyModifier;
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.eventbus.api.EventPriority;
@@ -43,6 +44,7 @@ public final class ClearF3NeoForge {
         }
 
         private void registerKeyMappings(RegisterKeyMappingsEvent event) {
+            ClearF3KeyMappings.setBindingHandler((mapping, key) -> mapping.setKeyModifierAndCode(KeyModifier.NONE, key));
             event.register(ClearF3KeyMappings.TOGGLE);
             event.register(ClearF3KeyMappings.OPEN_SETTINGS);
         }
@@ -54,6 +56,10 @@ public final class ClearF3NeoForge {
         }
 
         private void onDebugText(CustomizeGuiOverlayEvent.DebugText event) {
+            if (!ClearF3Config.isEnabled()) {
+                overlay.invalidateLayout();
+                return;
+            }
             // This event also fires with F3 closed, for example for the demo timer.
             if (Minecraft.getInstance().options.renderDebug) {
                 overlay.replaceLegacyColumns(event.getGuiGraphics(), event.getLeft(), event.getRight());

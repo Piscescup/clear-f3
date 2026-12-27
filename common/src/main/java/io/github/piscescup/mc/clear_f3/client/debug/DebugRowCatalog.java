@@ -1,5 +1,6 @@
 package io.github.piscescup.mc.clear_f3.client.debug;
 
+import io.github.piscescup.mc.clear_f3.client.ClearF3Config;
 import net.minecraft.network.chat.Component;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -61,6 +62,17 @@ public final class DebugRowCatalog {
     public static List<Entry> rows(DebugGroup group) {
         var entries = ROWS.get(group.id().toString());
         return entries == null ? List.of() : List.copyOf(entries.values());
+    }
+
+    /** A mod can put changing entity names in labels. Only carry edited literal rows into the next world. */
+    static void clearTransientLabels() {
+        for (DebugGroup group : DebugGroups.configurableGroups()) {
+            var entries = ROWS.get(group.id().toString());
+            if (entries == null) continue;
+            entries.values().removeIf(row -> row.id().startsWith("literal:")
+                && !ClearF3Config.hasColor(group, row, DebugColorRole.KEY)
+                && !ClearF3Config.hasColor(group, row, DebugColorRole.VALUE));
+        }
     }
 
     /** A translated key and rendering policy, without retaining any live debug values. */

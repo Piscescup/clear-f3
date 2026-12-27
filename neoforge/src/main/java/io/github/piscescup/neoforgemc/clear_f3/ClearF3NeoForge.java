@@ -11,6 +11,7 @@ import net.neoforged.fml.ModContainer;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.fml.loading.FMLPaths;
 import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
+import net.neoforged.neoforge.client.settings.KeyModifier;
 import net.neoforged.neoforge.common.NeoForge;
 //#if MC>=260300
 import io.github.piscescup.mc.clear_f3.client.debug.DebugOverlayRenderer;
@@ -100,6 +101,7 @@ public final class ClearF3NeoForge {
         //#if MC>=12109
         event.registerCategory(ClearF3KeyMappings.CATEGORY);
         //#endif
+        ClearF3KeyMappings.setBindingHandler((mapping, key) -> mapping.setKeyModifierAndCode(KeyModifier.NONE, key));
         event.register(ClearF3KeyMappings.TOGGLE);
         event.register(ClearF3KeyMappings.OPEN_SETTINGS);
     }

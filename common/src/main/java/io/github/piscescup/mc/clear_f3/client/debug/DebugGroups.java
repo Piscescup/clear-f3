@@ -274,9 +274,9 @@ public final class DebugGroups {
         addHeadings(headings, HEIGHTMAP, "CH ", "SH ");
         addHeadings(headings, SPAWN_COUNTS, "SC:", "Spawn");
         addHeadings(headings, HELP, "Debug:", "Debug charts:", "For help:", "F3 +");
-        addHeadings(headings, CHUNK_RENDERING, "C:", "E:", "P:", "S:", "Shader:");
-        addHeadings(headings, CHUNK_GENERATION, "NoiseRouter ", "Biome builder ");
-        addHeadings(headings, CHUNK_SOURCE, "Client Chunk Cache:", "ServerChunkCache:");
+        addHeadings(headings, CHUNK_RENDERING, "C:", "E:", "P:", "S:", "Shader:", "Post:");
+        addHeadings(headings, CHUNK_GENERATION, "NoiseRouter ", "Biome builder ", "Blending:");
+        addHeadings(headings, CHUNK_SOURCE, "Client Chunk Cache:", "ServerChunkCache:", "Chunks[C] W:", "Chunks[S] W:");
         addHeadings(headings, SOUND, "Sounds:");
         addHeadings(headings, SERVER, "Integrated server @", "Multiplayer server @");
         return java.util.Collections.unmodifiableMap(headings);

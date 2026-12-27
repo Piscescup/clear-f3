@@ -95,13 +95,18 @@ jobs:
         env:
           BUILD_TASK: ${{ matrix.task }}
           BUILD_COMMON: ${{ matrix.common }}
+          SMOKE_TASK: ${{ matrix.smoke }}
         run: |
           chmod +x ./gradlew
+          tasks=("$BUILD_TASK")
           if [ "$BUILD_COMMON" = "true" ]; then
-            ./gradlew --no-daemon --stacktrace :common:build "$BUILD_TASK"
-          else
-            ./gradlew --no-daemon --stacktrace "$BUILD_TASK"
+            tasks+=(:common:build)
           fi
+          # Older release tags have no smoke test in their target matrix.
+          if [ -n "$SMOKE_TASK" ]; then
+            tasks+=("$SMOKE_TASK")
+          fi
+          ./gradlew --no-daemon --stacktrace "${tasks[@]}"
       - name: Collect the installable JAR
         id: collect
         env:
@@ -125,6 +130,8 @@ jobs:
           path: |
             **/build/reports/
             **/build/test-results/
+            **/build/smokeTest/logs/latest.log
+            **/build/smokeTest/crash-reports/
           if-no-files-found: ignore
           overwrite: true
           retention-days: 7

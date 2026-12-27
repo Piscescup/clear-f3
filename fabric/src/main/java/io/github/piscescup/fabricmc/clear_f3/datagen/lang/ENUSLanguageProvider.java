@@ -79,6 +79,7 @@ public final class ENUSLanguageProvider extends FabricLanguageProvider {
         translations.add("clear_f3.gui.keybind_hint", "Click to change; press a key or mouse button. Esc clears the binding.");
         translations.add("clear_f3.message.enabled", "Clear F3 enabled");
         translations.add("clear_f3.message.disabled", "Clear F3 disabled (vanilla F3)");
+        translations.add("clear_f3.message.hidden_panels", "Hidden panels: %s");
         translations.add("clear_f3.group.position", "Position");
         translations.add("clear_f3.group.memory", "Memory");
         translations.add("clear_f3.group.light", "Light");

@@ -36,7 +36,10 @@ final class DebugTextParser {
      */
     static DebugRow parse(String line) {
         Component formatted = formattedText(line);
-        String plain = formatted.getString();
+        return parse(formatted, formatted.getString());
+    }
+
+    static DebugRow parse(Component formatted, String plain) {
         DebugRow original = new DebugRow(Component.empty(), formatted);
         for (int index = 0; index < plain.length(); index++) {
             char character = plain.charAt(index);
@@ -109,7 +112,7 @@ final class DebugTextParser {
      * @param end   the exclusive offset in its visible string
      * @return the styled component for the selected range
      */
-    private static Component slice(Component text, int start, int end) {
+    static Component slice(Component text, int start, int end) {
         MutableComponent result = Component.empty();
         int[] offset = {0};
         text.visit((style, part) -> {

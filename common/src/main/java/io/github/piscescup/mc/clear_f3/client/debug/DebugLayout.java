@@ -18,6 +18,7 @@ import java.util.Map;
  */
 final class DebugLayout {
     private static final int MARGIN = 3;
+    private static final int TOP = 2;
     private static final int COLUMN_GAP = 8;
     private final Map<Identifier, DebugPanelSize> sizes = new LinkedHashMap<>();
     private List<Identifier> previousLeft = List.of();
@@ -99,8 +100,10 @@ final class DebugLayout {
         for (DebugGroupLayout group : pending.values()) {
             ColumnState first = left.y < right.y ? left : right;
             ColumnState second = first == left ? right : left;
-            if (!place(group, first, placements, font, width, height)) {
-                place(group, second, placements, font, width, height);
+            if (!place(group, first, placements, font, width, height)
+                && !place(group, second, placements, font, width, height)
+                && !compactAndPlace(group, first, placements, font, width, height)) {
+                compactAndPlace(group, second, placements, font, width, height);
             }
         }
         previousLeft = List.copyOf(left.groups);
@@ -118,6 +121,58 @@ final class DebugLayout {
 
     /** A measured panel and its final drawing coordinates. */
     record Placement(DebugGroupLayout group, int x, int y, DebugGroup.Column side) {}
+
+    /** Count only nonempty groups that could not be placed in either column. */
+    int hiddenGroups() {
+        return previousGroups.size() - previousLeft.size() - previousRight.size();
+    }
+
+    record NoticePosition(int x, int y) {}
+
+    /** Try an empty space below a column, then the gap between the two top panels. */
+    static NoticePosition noticePosition(List<Placement> placements, int width, int height, int textWidth, int lineHeight) {
+        if (height < TOP + lineHeight + 1) return null;
+        int left = TOP, right = TOP;
+        int start = MARGIN, end = width - MARGIN;
+        for (Placement p : placements) {
+            int next = p.y() + p.group().height() + lineHeight;
+            if (p.side() == DebugGroup.Column.LEFT) {
+                left = Math.max(left, next);
+                if (p.y() == TOP) start = p.x() + p.group().width() + COLUMN_GAP;
+            } else {
+                right = Math.max(right, next);
+                if (p.y() == TOP) end = p.x() - COLUMN_GAP;
+            }
+        }
+        if (textWidth <= (width - 2 * MARGIN - COLUMN_GAP) / 2 && Math.min(left, right) + lineHeight < height) {
+            return left <= right ? new NoticePosition(MARGIN, left) : new NoticePosition(width - MARGIN - textWidth, right);
+        }
+        return textWidth <= end - start ? new NoticePosition(start, TOP) : null;
+    }
+
+    /** Reclaim just enough tag lines from earlier panels before dropping a whole group. */
+    private boolean compactAndPlace(DebugGroupLayout next, ColumnState column, List<Placement> placements,
+                                    Font font, int width, int height) {
+        int needed = column.y + next.height() - next.shrinkableHeight(font) + 1 - height;
+        int available = 0;
+        for (Placement p : placements) {
+            if (p.side() == column.side) available += p.group().shrinkableHeight(font);
+        }
+        if (available < needed) return false;
+
+        int saved = 0;
+        for (int i = 0; i < placements.size(); i++) {
+            Placement p = placements.get(i);
+            if (p.side() != column.side) continue;
+            DebugGroupLayout panel = p.group();
+            if (saved < needed) panel = DebugGroupLayout.compact(panel, font, panel.height() - (needed - saved));
+            int x = column.side == DebugGroup.Column.LEFT ? MARGIN : width - MARGIN - panel.width();
+            placements.set(i, new Placement(panel, x, p.y() - saved, column.side));
+            saved += p.group().height() - panel.height();
+        }
+        column.y -= saved;
+        return place(next, column, placements, font, width, height);
+    }
 
     /**
      * Restore the previous order of groups that still fit in their column.
@@ -141,7 +196,10 @@ final class DebugLayout {
     ) {
         for (Identifier id : previous) {
             DebugGroupLayout group = pending.get(id);
-            if (group != null && place(group, column, placements, font, width, height)) {
+            // Measuring expands all tags again. Reclaim space on restore too, or a short
+            // later group can displace a group that fit in the preceding frame.
+            if (group != null && (place(group, column, placements, font, width, height)
+                || compactAndPlace(group, column, placements, font, width, height))) {
                 pending.remove(id);
             }
         }
@@ -205,7 +263,7 @@ final class DebugLayout {
         /**
          * The next available vertical coordinate.
          */
-        private int y = 2;
+        private int y = TOP;
 
         /**
          * Create the placement state of the given column.

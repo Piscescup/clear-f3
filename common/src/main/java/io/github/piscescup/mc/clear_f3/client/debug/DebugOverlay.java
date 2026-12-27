@@ -30,6 +30,7 @@ public final class DebugOverlay {
         ClientLevel currentLevel = Minecraft.getInstance().level;
         if (level.get() != currentLevel) {
             invalidateLayout();
+            DebugRowCatalog.clearTransientLabels();
             level = new WeakReference<>(currentLevel);
         }
         adapter.beginFrame();

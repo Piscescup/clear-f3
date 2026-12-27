@@ -93,6 +93,8 @@ These are the default bindings. You can change F8 and F9 in **General → Shortc
 
 The main settings page has a translucent background. The color editor opens as an opaque light-gray dialog.
 
+Use the mouse wheel, scroll bar, or **Page Up** and **Page Down** to scroll. **Home** and **End** jump to the top and bottom. On small screens the editor shortens the preview so the controls stay accessible.
+
 On Fabric, settings are also available through **Mod Menu → Clear F3 → Configure**. On NeoForge, use the mod list's configuration entry.
 
 ### Edit a shortcut
@@ -100,6 +102,8 @@ On Fabric, settings are also available through **Mod Menu → Clear F3 → Confi
 Click the button beside **Clear F3 Enable** or **Config Screen**, then press a keyboard key or mouse button. Press **Esc** while recording to clear the binding. Conflicting bindings appear in red.
 
 Changes take effect immediately and are saved to Minecraft's `options.txt`, using the same bindings as the vanilla controls menu.
+
+On NeoForge, assigning a single key here also clears any previous modifier. Use Minecraft's controls menu to assign a combination such as **Ctrl + F8**.
 
 ### Edit a row color
 
@@ -110,7 +114,7 @@ Each named row has separate **Key Color** and **Value Color** controls. Unnamed 
 | `#RRGGBB` | An opaque RGB color | `#FFAA00` |
 | `#AARRGGBB` | An ARGB color; the first two digits are opacity | `#80FFAA00` |
 
-The preview shows the current draft. **Apply** saves it; **Cancel** or **Esc** discards it. Reset controls restore the default colors.
+The preview shows the current draft. Resizing the window keeps the draft. **Apply** saves it and **Cancel** or **Esc** discards it. Resetting a color restores its inherited color, or its default if no color is inherited.
 
 Some third-party or dynamic rows appear in settings after they have been collected by the debug overlay. Open F3 in the relevant context to discover them.
 
@@ -146,7 +150,11 @@ A configuration with a custom position-row color looks like this:
 | `colors` | Color overrides organized by group ID and readable row ID. |
 | `key` / `value` | The color of that row's label or value, saved as `#AARRGGBB`. |
 
-Only custom overrides are saved. Missing entries use their default colors, so an empty `"colors": {}` object is normal. Row IDs such as `clear_f3.row.xyz` remain stable when the game language changes.
+An empty `"colors": {}` object uses the default colors. Row IDs such as `clear_f3.row.xyz` remain stable when the game language changes.
+
+When upgrading to 26.3, individual heightmap and spawn rows inherit the corresponding older combined row's colors. A custom key or value color takes precedence for that part only. Older versions still use the combined row.
+
+If settings are unreadable, Clear F3 keeps the original file until the next save and makes a `.bak` copy beside it before replacing it. Unknown options and color roles are preserved.
 
 To edit the JSON manually, close the game, modify the file, and restart the client.
 
@@ -163,6 +171,10 @@ No. The overlay and configuration run on the client. Which measurements are avai
 <summary><strong>Why is a row missing from the color settings?</strong></summary>
 
 Some rows are discovered while the overlay collects information. Open F3 and look at the relevant block, fluid, entity, or other context, then check the group's settings again. Vanilla entry selection and reduced-debug restrictions can also affect which information is shown.
+
+When changing worlds or dimensions, temporary labels such as entity names disappear from the list unless you customized their colors. Open F3 in the corresponding context to discover them again.
+
+If a whole panel cannot fit, the overlay shows **Hidden panels** or a short **+N** where there is room. Increasing the game window size makes more space for panels.
 
 </details>
 

@@ -104,8 +104,12 @@ public final class MemoryDebugEntry implements DebugEntryProvider {
             return allocationRate;
         }
         long gcCount = GARBAGE_COLLECTORS.stream().mapToLong(bean -> Math.max(0L, bean.getCollectionCount())).sum();
-        allocationRate = lastSampleNanos != 0 && elapsed <= 2_000_000_000L && gcCount == lastGcCount
-            ? Math.max(0L, Math.round((used - lastHeapUsage) * 1_000_000_000.0 / elapsed)) : 0L;
+        if (lastSampleNanos == 0) {
+            allocationRate = 0L;
+        } else if (gcCount == lastGcCount) {
+            allocationRate = Math.max(0L, Math.round((used - lastHeapUsage) * 1_000_000_000.0 / elapsed));
+        }
+        // A GC invalidates the delta. Keep the last good rate and refresh the baseline.
         lastSampleNanos = now;
         lastHeapUsage = used;
         lastGcCount = gcCount;

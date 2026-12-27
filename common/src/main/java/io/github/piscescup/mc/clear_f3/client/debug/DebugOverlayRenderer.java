@@ -12,6 +12,7 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 //#if MC>=260300
 import net.minecraft.client.renderer.RenderPipelines;
 //#endif
+import net.minecraft.network.chat.Component;
 import net.minecraft.util.FormattedCharSequence;
 
 import java.util.Collection;
@@ -151,9 +152,26 @@ public final class DebugOverlayRenderer {
             for (DebugLayout.Placement placement : placements) {
                 draw(placement.group(), graphics, font, placement.x(), placement.y(), width, placement.side());
             }
+            int hidden = layout.hiddenGroups();
+            if (hidden > 0) drawNotice(graphics, font, placements, width, height, hidden);
         } finally {
             graphics.disableScissor();
         }
+    }
+
+    /** Do not displace or cover a visible panel just to show the number of hidden panels. */
+    private void drawNotice(GuiGraphicsExtractor graphics, Font font, List<DebugLayout.Placement> placements,
+                            int width, int height, int hidden) {
+        FormattedCharSequence text = Component.translatable("clear_f3.message.hidden_panels", hidden).getVisualOrderText();
+        DebugLayout.NoticePosition at = DebugLayout.noticePosition(placements, width, height, font.width(text), font.lineHeight);
+        if (at == null) {
+            text = Component.literal("+" + hidden).getVisualOrderText();
+            at = DebugLayout.noticePosition(placements, width, height, font.width(text), font.lineHeight);
+        }
+        if (at == null) return;
+        int x = at.x(), y = at.y();
+        graphics.fill(x - 1, y - 1, x + font.width(text) + 1, y + font.lineHeight + 1, CONTENT_BACKGROUND);
+        graphics.text(font, text, x, y, 0xFFE0E0E0, false);
     }
 
     /**
@@ -225,9 +243,10 @@ public final class DebugOverlayRenderer {
     /** Apply only this row's selected color, preserving other character styles. */
     private void text(GuiGraphicsExtractor graphics, Font font, DebugGroup group, DebugRowCatalog.Entry row,
                       DebugColorRole role, FormattedCharSequence line, int x, int y) {
-        int color = ClearF3Config.color(group, row, role);
+        Integer custom = ClearF3Config.appliedColor(group, row, role);
+        int color = DebugColorRole.textColor(custom != null ? custom : role.defaultColor(row));
         if ((color >>> 24) == 0) return;
-        FormattedCharSequence styled = ClearF3Config.hasColor(group, row, role)
+        FormattedCharSequence styled = custom != null
             ? sink -> line.accept((index, style, codePoint) -> sink.accept(index, style.withColor(color & 0xFFFFFF), codePoint))
             : line;
         graphics.text(font, styled, x, y, color, false);

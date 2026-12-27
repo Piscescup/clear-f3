@@ -79,6 +79,7 @@
   "clear_f3.heightmap.world_surface_wg": "WORLD_SURFACE_WG",
   "clear_f3.message.disabled": "Clear F3 已关闭（使用原版 F3）",
   "clear_f3.message.enabled": "Clear F3 已开启",
+  "clear_f3.message.hidden_panels": "未显示的面板：%s",
   "clear_f3.mob_category.ambient": "环境生物",
   "clear_f3.mob_category.axolotls": "美西螈",
   "clear_f3.mob_category.creature": "动物",

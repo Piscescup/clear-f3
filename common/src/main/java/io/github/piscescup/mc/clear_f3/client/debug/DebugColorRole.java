@@ -39,4 +39,13 @@ public enum DebugColorRole {
     }
 
     public static String format(int color) { return String.format(Locale.ROOT, "#%08X", color); }
+
+    /** Older Font implementations make alpha 1 to 3 fully opaque. Preserve the stored ARGB value. */
+    public static int textColor(int argb) {
+        //#if MC<12106
+        //$$ int alpha = argb >>> 24;
+        //$$ if (alpha > 0 && alpha < 4) return 0x04000000 | (argb & 0xFFFFFF);
+        //#endif
+        return argb;
+    }
 }

@@ -100,6 +100,10 @@ versionRange = "[{target['dependency']},)"
             "clean-f3-v1.2.3-mc-26.3-neoforge-26.3.0.26-beta.jar",
         ])
 
+    def test_build_matrix_only_runs_the_matching_neoforge_smoke_test(self):
+        matrix = ci.build_matrix(self.root, "fabric:26.3,neoforge:1.21.1")["include"]
+        self.assertEqual([entry["smoke"] for entry in matrix], ["", ":neoforge:1.21.1:runSmokeTest"])
+
     def test_selection_supports_loader_names_explicit_targets_and_deduplication(self):
         self.assertEqual(len(ci.targets(self.root, "fabric, fabric:26.3")), 3)
         self.assertEqual([target["minecraft"] for target in ci.targets(self.root, "neoforge")], ["1.21.1", "26.3"])
@@ -212,6 +216,16 @@ versionRange = "[{target['dependency']},)"
     def test_missing_changelog_section_is_rejected(self):
         self.write("CHANGELOG.md", "# Changelog\n\n## 1.2.2\n\n- Older release.\n")
         with self.assertRaises(ValueError):
+            ci.release_notes(self.root, "v1.2.3")
+
+    def test_release_notes_keep_both_languages_under_one_version(self):
+        notes = "### Features\n\n- Current release.\n\n---\n\n### 功能\n\n- 本次更新。\n"
+        self.write("CHANGELOG.md", f"## 1.2.3\n\n{notes}\n## 1.2.2\n\n- Older release.\n")
+        self.assertEqual(ci.release_notes(self.root, "v1.2.3"), notes)
+
+    def test_duplicate_release_sections_do_not_silently_drop_notes(self):
+        self.write("CHANGELOG.md", "## 1.2.3\n\nEnglish\n\n## [1.2.3] - 2026-11-17\n\n中文\n")
+        with self.assertRaisesRegex(ValueError, "duplicate sections"):
             ci.release_notes(self.root, "v1.2.3")
 
     def test_dated_bracketed_release_heading_keeps_subheadings(self):

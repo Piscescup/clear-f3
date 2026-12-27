@@ -55,40 +55,52 @@ public final class ClearF3ConfigScreen extends ClearF3Screen {
         int width = Math.max(1, this.width - 24);
         this.left = (this.width - width) / 2;
         this.right = this.left + width;
-        this.footer = this.height - 32;
+        boolean compact = this.height < 158;
+        int tabY = compact ? 18 : 30;
+        this.footer = this.height - (compact ? 24 : 32);
         Component generalLabel = Component.translatable("clear_f3.gui.tab.general");
         Component colorsLabel = Component.translatable("clear_f3.gui.tab.colors");
         int maxTabWidth = Math.max(1, (width - 4) / 2);
         int generalWidth = Math.max(1, Math.min(maxTabWidth, Math.max(54, this.font.width(generalLabel) + 16)));
         int colorsWidth = Math.max(1, Math.min(maxTabWidth, Math.max(54, this.font.width(colorsLabel) + 16)));
-        var general = addRenderableWidget(new ClearF3Button(this.left, 30, generalWidth, 20,
+        var general = addRenderableWidget(new ClearF3Button(this.left, tabY, generalWidth, 20,
             generalLabel, ignored -> select(Page.GENERAL)));
-        var colors = addRenderableWidget(new ClearF3Button(this.left + generalWidth + 4, 30, colorsWidth, 20,
+        var colors = addRenderableWidget(new ClearF3Button(this.left + generalWidth + 4, tabY, colorsWidth, 20,
             colorsLabel, ignored -> select(Page.COLORS)));
         general.active = this.page != Page.GENERAL;
         colors.active = this.page != Page.COLORS;
-        this.content.begin(this.font, this.left + 6, 58, Math.max(1, width - 12), Math.max(1, this.footer - 70));
+        int contentY = compact ? 42 : 58;
+        this.content.begin(this.font, this.left + 6, contentY, Math.max(1, width - 12),
+            Math.max(1, this.footer - contentY - (compact ? 9 : 12)));
         if (this.page == Page.GENERAL) buildGeneral();
         else buildColors();
         updateKeyButtons();
         this.content.finish();
         int actionWidth = Math.max(1, Math.min(120, (width - 8) / 3));
         if (this.page == Page.COLORS) {
-            addRenderableWidget(new ClearF3Button(this.left, this.footer, actionWidth, 20,
+            var reset = addRenderableWidget(new ClearF3Button(this.left, this.footer, actionWidth, 20,
                 Component.translatable("clear_f3.gui.reset_colors"), ignored -> {
                 ClearF3Config.resetColors();
                 rebuildPage();
             }));
+            tooltipIfClipped(reset);
             boolean allExpanded = this.content.allExpanded(groupKeys());
-            addRenderableWidget(new ClearF3Button(this.left + actionWidth + 4, this.footer, actionWidth, 20,
+            var expand = addRenderableWidget(new ClearF3Button(this.left + actionWidth + 4, this.footer, actionWidth, 20,
                 Component.translatable(allExpanded ? "clear_f3.gui.collapse_all" : "clear_f3.gui.expand_all"), ignored -> {
                 this.content.expand(groupKeys(), !allExpanded);
                 rebuildPage();
-            }));
+            }).restoreFocus("expand_all"));
+            tooltipIfClipped(expand);
         }
         int closeX = this.page == Page.COLORS ? this.left + 2 * (actionWidth + 4) : this.left;
         addRenderableWidget(new ClearF3Button(closeX, this.footer, actionWidth, 20,
             Component.translatable("gui.done"), ignored -> onClose()));
+    }
+
+    private void tooltipIfClipped(ClearF3Button button) {
+        if (this.font.width(button.getMessage()) > button.getWidth() - 10) {
+            button.setTooltip(Tooltip.create(button.getMessage()));
+        }
     }
 
     private void select(Page page) {
@@ -99,8 +111,35 @@ public final class ClearF3ConfigScreen extends ClearF3Screen {
     }
 
     private void rebuildPage() {
+        String key = getFocused() instanceof ClearF3Button button ? button.focusKey() : null;
+        setFocused(null);
         clearWidgets();
         init();
+        restoreFocus(key);
+    }
+
+    private void restoreFocus(String key) {
+        if (key == null) return;
+        for (var child : children()) {
+            if (child instanceof ClearF3Button button && key.equals(button.focusKey()) && button.visible && button.active) {
+                setFocused(button);
+                return;
+            }
+        }
+    }
+
+    private boolean finishClick(boolean handled) {
+        // Some versions focus the original mouse target after its callback has rebuilt the page.
+        if (getFocused() instanceof ClearF3Button button && !children().contains(button)) {
+            setFocused(null);
+            restoreFocus(button.focusKey());
+        }
+        return handled;
+    }
+
+    private boolean finishScroll(boolean handled) {
+        if (handled && getFocused() instanceof ClearF3Button button && !button.visible) setFocused(null);
+        return handled;
     }
 
     private Component toggleLabel() {
@@ -157,7 +196,7 @@ public final class ClearF3ConfigScreen extends ClearF3Screen {
 
     /** Apply a captured input and persist it through Minecraft's normal options file. */
     private void bindSelectedKey(InputConstants.Key key) {
-        this.selectedKey.setKey(key);
+        ClearF3KeyMappings.bind(this.selectedKey, key);
         this.selectedKey = null;
         KeyMapping.resetMapping();
         this.minecraft.options.save();
@@ -185,12 +224,15 @@ public final class ClearF3ConfigScreen extends ClearF3Screen {
                     });
                     this.content.rowColors(row.title(), key, value, reset, row.hasKey(),
                         ClearF3Config.hasColor(group, row, DebugColorRole.KEY) || ClearF3Config.hasColor(group, row, DebugColorRole.VALUE));
+                    tooltipIfClipped(reset);
                 }
-                this.content.full(new ClearF3Button(0, 0, 1, 20,
+                var resetGroup = new ClearF3Button(0, 0, 1, 20,
                     Component.translatable("clear_f3.gui.reset_component"), ignored -> {
                     ClearF3Config.resetColors(group);
                     rebuildPage();
-                }));
+                });
+                this.content.full(resetGroup);
+                tooltipIfClipped(resetGroup);
             });
         }
     }
@@ -225,12 +267,12 @@ public final class ClearF3ConfigScreen extends ClearF3Screen {
     //#if MC>=12002
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double horizontal, double vertical) {
-        return this.content.mouseScrolled(mouseX, mouseY, vertical) || super.mouseScrolled(mouseX, mouseY, horizontal, vertical);
+        return finishScroll(this.content.mouseScrolled(mouseX, mouseY, vertical)) || super.mouseScrolled(mouseX, mouseY, horizontal, vertical);
     }
     //#else
     //$$ @Override
     //$$ public boolean mouseScrolled(double mouseX, double mouseY, double vertical) {
-    //$$     return this.content.mouseScrolled(mouseX, mouseY, vertical) || super.mouseScrolled(mouseX, mouseY, vertical);
+    //$$     return finishScroll(this.content.mouseScrolled(mouseX, mouseY, vertical)) || super.mouseScrolled(mouseX, mouseY, vertical);
     //$$ }
     //#endif
 
@@ -241,7 +283,7 @@ public final class ClearF3ConfigScreen extends ClearF3Screen {
             bindSelectedKey(event.key() == InputConstants.KEY_ESCAPE ? InputConstants.UNKNOWN : InputConstants.getKey(event));
             return true;
         }
-        return super.keyPressed(event);
+        return finishScroll(this.content.scrollWithKey(event.key())) || super.keyPressed(event);
     }
     //#else
     //$$ @Override
@@ -250,7 +292,7 @@ public final class ClearF3ConfigScreen extends ClearF3Screen {
     //$$         bindSelectedKey(keyCode == InputConstants.KEY_ESCAPE ? InputConstants.UNKNOWN : InputConstants.getKey(keyCode, scanCode));
     //$$         return true;
     //$$     }
-    //$$     return super.keyPressed(keyCode, scanCode, modifiers);
+    //$$     return finishScroll(this.content.scrollWithKey(keyCode)) || super.keyPressed(keyCode, scanCode, modifiers);
     //$$ }
     //#endif
 
@@ -261,12 +303,13 @@ public final class ClearF3ConfigScreen extends ClearF3Screen {
             bindSelectedKey(InputConstants.Type.MOUSE.getOrCreate(event.button()));
             return true;
         }
-        return this.content.mouseClicked(event.x(), event.y(), event.button()) || super.mouseClicked(event, doubleClick);
+        return finishScroll(this.content.mouseClicked(event.x(), event.y(), event.button()))
+            || finishClick(super.mouseClicked(event, doubleClick));
     }
 
     @Override
     public boolean mouseDragged(MouseButtonEvent event, double dragX, double dragY) {
-        return this.content.mouseDragged(event.x(), event.y(), event.button()) || super.mouseDragged(event, dragX, dragY);
+        return finishScroll(this.content.mouseDragged(event.x(), event.y(), event.button())) || super.mouseDragged(event, dragX, dragY);
     }
 
     @Override
@@ -280,11 +323,11 @@ public final class ClearF3ConfigScreen extends ClearF3Screen {
     //$$         bindSelectedKey(InputConstants.Type.MOUSE.getOrCreate(button));
     //$$         return true;
     //$$     }
-    //$$     return this.content.mouseClicked(x, y, button) || super.mouseClicked(x, y, button);
+    //$$     return finishScroll(this.content.mouseClicked(x, y, button)) || finishClick(super.mouseClicked(x, y, button));
     //$$ }
     //$$ @Override
     //$$ public boolean mouseDragged(double x, double y, int button, double dragX, double dragY) {
-    //$$     return this.content.mouseDragged(x, y, button) || super.mouseDragged(x, y, button, dragX, dragY);
+    //$$     return finishScroll(this.content.mouseDragged(x, y, button)) || super.mouseDragged(x, y, button, dragX, dragY);
     //$$ }
     //$$ @Override
     //$$ public boolean mouseReleased(double x, double y, int button) {

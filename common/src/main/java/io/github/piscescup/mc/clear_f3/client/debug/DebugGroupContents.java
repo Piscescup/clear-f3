@@ -1,6 +1,7 @@
 package io.github.piscescup.mc.clear_f3.client.debug;
 
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -36,6 +37,7 @@ public final class DebugGroupContents {
      */
     private final List<DebugRow> orderedRows = new ArrayList<>();
     private int unnamedRows;
+    private MutableComponent tagLines;
 
     /**
      * Create a new content container for the given {@link DebugGroup}.
@@ -112,10 +114,14 @@ public final class DebugGroupContents {
             int last = orderedRows.size() - 1;
             DebugRow previous = orderedRows.get(last);
             if (previous.collapsible() && previous.label().equals(label)) {
-                DebugRow combined = new DebugRow(label, previous.value().copy().append("\n").append(value), true)
-                    .withColorKey(previous.colorKey());
-                orderedRows.set(last, combined);
-                rows.set(rows.size() - 1, combined);
+                // Only mutate a container we own. Copying the entire list for every tag is quadratic.
+                if (previous.value() != this.tagLines) {
+                    this.tagLines = Component.empty().append(previous.value());
+                    DebugRow combined = new DebugRow(label, this.tagLines, true).withColorKey(previous.colorKey());
+                    orderedRows.set(last, combined);
+                    rows.set(rows.size() - 1, combined);
+                }
+                this.tagLines.append("\n").append(value);
                 return;
             }
         }

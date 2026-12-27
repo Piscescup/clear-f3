@@ -1,5 +1,6 @@
 package io.github.piscescup.mc.clear_f3.client.gui;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -93,7 +94,7 @@ final class ClearF3ContentList {
         var button = new ClearF3Button(0, 0, innerWidth(), 28, message, ignored -> {
             this.expanded.put(key, !open);
             this.rebuild.run();
-        }).plain(subtitle);
+        }).plain(subtitle).restoreFocus(key);
         widget(button, this.depth * 14, this.cursor, innerWidth(), true);
         this.cursor += 30;
         if (open) {
@@ -180,7 +181,22 @@ final class ClearF3ContentList {
 
     boolean mouseScrolled(double x, double y, double amount) {
         if (!contains(x, y) || maximum() == 0 || amount == 0) return false;
-        scrollTo(this.scroll - amount * 28);
+        // A full section header must be reachable even in a short Unicode-scaled viewport.
+        scrollTo(this.scroll - amount * Math.min(28, Math.max(1, this.height - 27)));
+        return true;
+    }
+
+    boolean scrollWithKey(int key) {
+        if (maximum() == 0) return false;
+        // Leave room for one full header between adjacent pages.
+        int step = Math.max(1, this.height - 28);
+        switch (key) {
+            case InputConstants.KEY_PAGEUP -> scrollTo(this.scroll - step);
+            case InputConstants.KEY_PAGEDOWN -> scrollTo(this.scroll + step);
+            case InputConstants.KEY_HOME -> scrollTo(0);
+            case InputConstants.KEY_END -> scrollTo(maximum());
+            default -> { return false; }
+        }
         return true;
     }
 
@@ -192,25 +208,35 @@ final class ClearF3ContentList {
         return Math.min(this.height, Math.max(12, this.height * this.height / Math.max(1, this.cursor)));
     }
 
+    private double thumbPosition() {
+        return this.top + (this.height - thumbHeight()) * this.scroll / Math.max(1, maximum());
+    }
+
     private int thumbY() {
-        return this.top + (int) ((this.height - thumbHeight()) * this.scroll / Math.max(1, maximum()));
+        return (int) thumbPosition();
     }
 
     boolean mouseClicked(double x, double y, int button) {
-        if (button != 0 || maximum() == 0 || !contains(x, y) || x < this.left + this.width - 8) return false;
+        if (button != InputConstants.MOUSE_BUTTON_LEFT || maximum() == 0 || !contains(x, y)
+            || x < this.left + this.width - 8) return false;
         this.dragging = true;
-        this.dragOffset = y >= thumbY() && y < thumbY() + thumbHeight() ? y - thumbY() : thumbHeight() / 2.0;
+        if (y >= thumbY() && y < thumbY() + thumbHeight()) {
+            // Keep the fractional position. One thumb pixel can represent many rows.
+            this.dragOffset = y - thumbPosition();
+            return true;
+        }
+        this.dragOffset = thumbHeight() / 2.0;
         return mouseDragged(x, y, button);
     }
 
     boolean mouseDragged(double x, double y, int button) {
-        if (!this.dragging || button != 0) return false;
+        if (!this.dragging || button != InputConstants.MOUSE_BUTTON_LEFT) return false;
         scrollTo((y - this.top - this.dragOffset) * maximum() / Math.max(1, this.height - thumbHeight()));
         return true;
     }
 
     boolean mouseReleased(int button) {
-        boolean handled = this.dragging && button == 0;
+        boolean handled = this.dragging && button == InputConstants.MOUSE_BUTTON_LEFT;
         if (handled) this.dragging = false;
         return handled;
     }

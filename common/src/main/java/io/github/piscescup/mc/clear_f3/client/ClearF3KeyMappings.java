@@ -9,6 +9,8 @@ import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
 
+import java.util.function.BiConsumer;
+
 /**
  * The configurable toggle key and its shared client input handler.
  *
@@ -37,6 +39,18 @@ public final class ClearF3KeyMappings {
      */
     public static final KeyMapping OPEN_SETTINGS = new KeyMapping("key.clear_f3.open_settings", InputConstants.KEY_F9, CATEGORY);
 
+    private static BiConsumer<KeyMapping, InputConstants.Key> keySetter = KeyMapping::setKey;
+
+    /** Install the loader's single-key binding operation during key registration. */
+    public static void setBindingHandler(BiConsumer<KeyMapping, InputConstants.Key> handler) {
+        keySetter = handler;
+    }
+
+    /** Rebinding in this screen replaces any modifiers selected in the vanilla controls screen. */
+    public static void bind(KeyMapping mapping, InputConstants.Key key) {
+        keySetter.accept(mapping, key);
+    }
+
     /**
      * Prevent construction of this input utility.
      */
@@ -49,7 +63,10 @@ public final class ClearF3KeyMappings {
      * @param minecraft the active client supplied by the loader's tick event
      */
     public static void handleInput(Minecraft minecraft) {
-        while (TOGGLE.consumeClick()) {
+        // Keep the effect of rapid clicks, with at most one save and one message per tick.
+        boolean toggle = false;
+        while (TOGGLE.consumeClick()) toggle = !toggle;
+        if (toggle) {
             //#if MC>=260200
             if (minecraft.gui.screen() == null && minecraft.player != null) {
                 //#else

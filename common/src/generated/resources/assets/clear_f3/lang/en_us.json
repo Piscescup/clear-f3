@@ -79,6 +79,7 @@
   "clear_f3.heightmap.world_surface_wg": "World Surface (Generation)",
   "clear_f3.message.disabled": "Clear F3 disabled (vanilla F3)",
   "clear_f3.message.enabled": "Clear F3 enabled",
+  "clear_f3.message.hidden_panels": "Hidden panels: %s",
   "clear_f3.mob_category.ambient": "Ambient",
   "clear_f3.mob_category.axolotls": "Axolotls",
   "clear_f3.mob_category.creature": "Creatures",

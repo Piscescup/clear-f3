@@ -26,6 +26,17 @@ record DebugGroupLayout(DebugGroup group, int width, int height, int labelWidth,
     /** The gap between names and values, in debug GUI units. */
     static final int VALUE_GAP = 5;
 
+    /** Maximum vertical space available without hiding any named row. */
+    int shrinkableHeight(Font font) {
+        int lines = 0;
+        for (MeasuredRow row : rows) {
+            if (row.collapsible()) {
+                lines += Math.max(0, row.values().size() - Math.max(2, row.names().size()));
+            }
+        }
+        return lines * font.lineHeight;
+    }
+
     /**
      * Shorten collapsible values while retaining every other row in the group.
      * <p>
@@ -38,7 +49,7 @@ record DebugGroupLayout(DebugGroup group, int width, int height, int labelWidth,
      * @return the group with only the necessary collapsible lines removed
      */
     static DebugGroupLayout compact(DebugGroupLayout group, Font font, int limit) {
-        if (group.height() <= limit) {
+        if (group.height() <= limit || group.shrinkableHeight(font) == 0) {
             return group;
         }
         int height = group.height();

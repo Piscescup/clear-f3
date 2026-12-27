@@ -186,7 +186,9 @@ contents.addLine("Additional information");
 
 `:fabric:runClient` 和 `:fabric:runDatagen` 是 26.3 对应任务的快捷入口。Linux/macOS 将 `.\gradlew.bat` 换为 `./gradlew`。
 
-`runSmokeTest` 利用加载器的数据生成环境初始化模组，实际加载 F3 界面类，核对 Mixin、按键注册、配置工厂和 26.3 的管线注册。使用 DebugText 的节点还会检查关闭 Clear F3 后原版文字是否保留。测试使用各节点的 `build/smokeTest`，不写入客户端运行目录和共用语言资源。测试源码不参与安装包和正常客户端的构建。实际绘制效果仍需进入游戏检查。
+`runSmokeTest` 利用加载器的数据生成环境初始化模组，实际加载 F3 界面类，核对 Mixin、按键注册、修饰键清除、配置工厂和 26.3 的管线注册。使用 DebugText 的节点还会通过游戏事件总线发送带有左右两列文本的测试事件，检查关闭 Clear F3 后原版文字是否保留。
+
+CI 为选中的每个 NeoForge 节点运行该测试。公共回归用例覆盖旧配置继承与备份、跨世界的临时标签、FPS 样式、透明度、滚动条和键盘翻页。测试在节点的 `build/smokeTest` 中使用独立配置，不写入客户端运行目录和共用语言资源。测试源码不会打入安装包。实际绘制效果仍需进入游戏检查。
 
 语言翻译维护在 Fabric 模块的 `datagen.lang.ENUSLanguageProvider` 和 `datagen.lang.ZHCNLanguageProvider`。修改 Provider 后运行 `.\gradlew.bat :fabric:runDatagen`，生成 `common/src/generated/resources/assets/clear_f3/lang/en_us.json` 和 `zh_cn.json`。这些 JSON 是生成结果，普通构建直接打包它们，无需每次启动游戏或执行数据生成；提交代码时应同时保留 Provider 与生成结果。
 
@@ -204,7 +206,7 @@ Fabric 所有版本和 NeoForge 都读取这个共用目录。各个旧版的 `r
 
 1. 在 GitHub 仓库的 **Settings → Secrets and variables → Actions** 添加两个仓库 Secret，名称为 `CURSEFORGE_TOKEN` 和 `MODRINTH_TOKEN`。CurseForge 使用作者后台生成的上传令牌，Modrinth 令牌需要 **Create versions** 权限。
 2. 在同一页的 **Variables** 添加 `CURSEFORGE_PROJECT_ID` 和 `MODRINTH_PROJECT_ID`，分别填写 CurseForge 数字项目 ID 和 Modrinth 项目 ID。待审项目也使用实际项目 ID。
-3. 将发布工作流合入默认分支。确认 `gradle.properties` 的 `version` 和 `CHANGELOG.md` 的版本标题一致，然后在 GitHub **Releases** 创建指向该提交的标签，例如 `v1.0.0`，并点击 **Publish release**。
+3. 将发布工作流合入默认分支。选择未使用的版本号并更新 `gradle.properties` 的 `version`。在 `CHANGELOG.md` 中将待发布记录归入同一个二级版本标题，中英文分别使用三级标题。运行 `python .github/scripts/ci.py release-info --tag v<版本号>` 检查发布说明，然后在 GitHub **Releases** 创建指向该提交的新标签并点击 **Publish release**。旧标签 `v1.0.0` 只含 1 个 NeoForge 目标，重跑此标签不会补齐新版本。
 4. 在 **Actions → Release** 查看进度。构建完成后，工作流会上传 GitHub 附件，再把每个安装包上传到 CurseForge 和 Modrinth。GitHub 预发行版在两个平台上使用 `beta` 类型。
 
 上传任务按平台、加载器和 Minecraft 版本运行。报告上传失败时，先查对应平台是否已收到文件。也可以在 **Actions → Release → Run workflow** 中选择已有的 `tag` 和目标 `platform`，用 `targets` 指定需要补发的包，例如 `fabric:1.20.1,neoforge:26.3`。`targets` 留空会上传该平台的全部构建。手动选择 `github` 会单独更新 GitHub 的全部 Release 附件。

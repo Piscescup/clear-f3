@@ -17,6 +17,7 @@ import java.util.function.IntSupplier;
  */
 final class ClearF3Button extends Button {
     private boolean plain;
+    private String focusKey;
     private String subtitle;
     private IntSupplier swatch;
     private boolean swatchOnly;
@@ -35,6 +36,15 @@ final class ClearF3Button extends Button {
         this.plain = true;
         this.subtitle = subtitle.isEmpty() ? null : subtitle;
         return this;
+    }
+
+    ClearF3Button restoreFocus(String key) {
+        this.focusKey = key;
+        return this;
+    }
+
+    String focusKey() {
+        return this.focusKey;
     }
 
     /**
@@ -73,9 +83,14 @@ final class ClearF3Button extends Button {
                 this.active, this.active && isHoveredOrFocused());
         }
         var font = Minecraft.getInstance().font;
-        int inset = this.swatch == null ? 5 : 20;
-        var lines = font.split(getMessage(), Math.max(1, getWidth() - inset - 5));
-        if (!this.swatchOnly && !lines.isEmpty()) {
+        // Narrow color controls still need space for the K or V beside their swatch.
+        boolean narrow = this.swatch != null && !this.swatchOnly && getWidth() < 32;
+        int chip = narrow ? Math.max(4, Math.min(10, getWidth() - 13)) : 10;
+        int padding = getWidth() < 54 && !this.plain ? 3 : 5;
+        int inset = this.swatch == null ? padding : narrow ? chip + 5 : 20;
+        int available = getWidth() - inset - (narrow ? 2 : padding);
+        var lines = font.split(getMessage(), Math.max(1, available));
+        if (!this.swatchOnly && !lines.isEmpty() && font.width(lines.get(0)) <= available) {
             var line = lines.get(0);
             int x = this.plain || this.swatch != null ? getX() + inset : getX() + (getWidth() - font.width(line)) / 2;
             int textColor = this.plain
@@ -89,7 +104,7 @@ final class ClearF3Button extends Button {
             ClearF3GuiTheme.smallText(graphics, font, this.subtitle, getX() + 5, getY() + 15, getWidth() - 10);
         }
         if (this.swatch != null)
-            ClearF3GuiTheme.swatch(graphics, getX() + (this.swatchOnly ? (getWidth() - 10) / 2 : 5),
-                getY() + (getHeight() - 10) / 2, 10, this.swatch.getAsInt());
+            ClearF3GuiTheme.swatch(graphics, getX() + (this.swatchOnly ? (getWidth() - chip) / 2 : narrow ? 3 : 5),
+                getY() + (getHeight() - chip) / 2, chip, this.swatch.getAsInt());
     }
 }

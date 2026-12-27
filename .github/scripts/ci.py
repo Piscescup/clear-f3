@@ -56,6 +56,7 @@ def targets(root, selection=""):
         loader, minecraft = target["loader"], target["minecraft"]
         target["id"] = f"{loader}:{minecraft}"
         target["task"] = f":{loader}:{minecraft}:build"
+        target["smoke"] = f":{loader}:{minecraft}:runSmokeTest" if loader == "neoforge" else ""
         target["artifact"] = f"clear-f3-target-{loader}-{minecraft}"
         if loader == "fabric":
             target["filename"] = f"clean-f3-v{version}-fabric-{target['dependency']}mc.jar"
@@ -74,6 +75,11 @@ def targets(root, selection=""):
             selected.update(matches)
         result = [target for target in result if target["id"] in selected]
     return result
+
+
+def build_matrix(root, selection=""):
+    fields = ("loader", "minecraft", "task", "artifact", "common", "smoke")
+    return {"include": [{field: target[field] for field in fields} for target in targets(root, selection)]}
 
 
 def output(name, value):
@@ -210,10 +216,12 @@ def release_notes(root, tag):
         raise ValueError(f"Release tag must be {version!r} or {'v' + version!r}, got {tag!r}")
     changelog = (root / "CHANGELOG.md").read_text(encoding="utf-8")
     pattern = rf"^##[ \t]+(?:\[{re.escape(version)}\]|{re.escape(version)})(?:[ \t]+[^\n]*)?$"
-    match = re.search(pattern, changelog, re.MULTILINE)
-    if match is None:
+    matches = list(re.finditer(pattern, changelog, re.MULTILINE))
+    if not matches:
         raise ValueError(f"CHANGELOG.md has no section for {version}")
-    remaining = changelog[match.end():]
+    if len(matches) > 1:
+        raise ValueError(f"CHANGELOG.md has duplicate sections for {version}. Use one version heading for all languages.")
+    remaining = changelog[matches[0].end():]
     end = re.search(r"^##[ \t]+", remaining, re.MULTILINE)
     notes = remaining[:end.start()] if end else remaining
     if not notes.strip():
@@ -259,9 +267,7 @@ def main():
     args = parser.parse_args()
     try:
         if args.command == "matrix":
-            fields = ("loader", "minecraft", "task", "artifact", "common")
-            matrix = [{field: target[field] for field in fields} for target in targets(ROOT, args.targets)]
-            output("matrix", json.dumps({"include": matrix}, separators=(",", ":")))
+            output("matrix", json.dumps(build_matrix(ROOT, args.targets), separators=(",", ":")))
         elif args.command == "collect":
             output("path", collect(ROOT, args.loader, args.minecraft).relative_to(ROOT).as_posix())
         elif args.command == "gather":

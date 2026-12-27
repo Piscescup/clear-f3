@@ -33,6 +33,7 @@ final class VanillaDebugText {
         Map.entry("GPU", "gpu_utilization"), Map.entry("Filtering", "filtering"),
         Map.entry("Client Light", "client_light"), Map.entry("Server Light", "server_light"),
         Map.entry("Client Chunk Cache", "client_chunks"), Map.entry("ServerChunkCache", "server_chunks"),
+        Map.entry("Chunks[C] W", "client_chunks"), Map.entry("Chunks[S] W", "server_chunks"),
         Map.entry("Shader", "post_effect"), Map.entry("Post", "post_effect"),
         Map.entry("Sounds", "sound_channels"), Map.entry("Sound cache", "sound_cache_size"),
         Map.entry("Blending", "blending")
@@ -48,20 +49,25 @@ final class VanillaDebugText {
     private static final Pattern SOUND_MOOD = Pattern.compile("(.+) \\(Mood (\\d+%)\\)");
     private static final Pattern SOUND_CACHE = Pattern.compile("(\\d+) buffers, (\\d+ MiB)");
     private static final Pattern DETAILED_MEMORY = Pattern.compile("Memory \\((heap|non-heap)\\): i=(\\d+MiB) u=(\\d+MiB) c=(\\d+MiB) m=(\\d+MiB)");
-    private static final Pattern FPS = Pattern.compile("(\\d+) fps T: (\\S+)(.*)");
+    // Before 1.20.5 the graphics mode can immediately follow the limit, e.g. "inffancy".
+    private static final Pattern FPS = Pattern.compile("(\\d+) fps T: (inf|\\d+)(?=$|\\s|fast\\b|fancy\\b|fabulous\\b)(.*)");
     private static final Pattern VERSION = Pattern.compile("Minecraft (.+) \\((.+)/(.+)\\)");
     private static final Pattern DIMENSION = Pattern.compile("([a-z0-9_.-]+:[a-z0-9_./-]+) FC: (\\d+)");
     private static final Pattern SERVER = Pattern.compile("Integrated server @ (.+) ms(?: ticks)?, ([0-9.]+) tx, ([0-9.]+) rx");
     private static final Pattern SERVER_STATE = Pattern.compile("Integrated server @ (.+) ms \\((frozen - stepping|frozen|sprinting)\\), ([0-9.]+) tx, ([0-9.]+) rx");
     private static final Pattern REMOTE_SERVER = Pattern.compile("\"(.+)\" server(?: \\((frozen - stepping|frozen|sprinting)\\))?, ([0-9.]+) tx, ([0-9.]+) rx");
-    private static final Pattern PERFORMANCE = Pattern.compile("(improved-transparency)?\\s*(fast-clouds|fancy-clouds)?\\s*B: (\\d+)");
-    private static final Pattern CHART = Pattern.compile("(\\[[^]]+]) (Profiler|FPS \\+ TPS|FPS|Bandwidth \\+ Ping|Ping|Lightmap) (visible|hidden);?");
+    private static final Pattern PERFORMANCE = Pattern.compile("(improved-transparency|fast|fancy|fabulous)?\\s*(fast-clouds|fancy-clouds)?\\s*B: (\\d+)");
+    private static final Pattern CHART = Pattern.compile("(\\[[^]]+]) (Profiler|FPS \\+ TPS|fps \\+ tps|FPS|fps|Bandwidth \\+ Ping|Ping|Lightmap) (visible|hidden);?");
     private static final Pattern OLD_CHARTS = Pattern.compile("Debug: Pie \\[shift]: (visible|hidden) (FPS(?: \\+ TPS)?) \\[alt]: (visible|hidden)");
 
     /**
      * Prevent the creation of this utility class.
      */
     private VanillaDebugText() {
+    }
+
+    static boolean isDimensionLine(String line) {
+        return line.contains(" FC: ") && DIMENSION.matcher(line.strip()).matches();
     }
 
     /**
@@ -72,8 +78,10 @@ final class VanillaDebugText {
      * @return {@code true} if the line was converted to structured rows
      */
     static boolean append(DebugGroupContents destination, String line) {
-        DebugRow parsed = DebugTextParser.parse(line);
-        String plain = DebugTextParser.formattedText(line).getString().strip();
+        Component formatted = DebugTextParser.formattedText(line);
+        String visible = formatted.getString();
+        String plain = visible.strip();
+        DebugRow parsed = DebugTextParser.parse(formatted, visible);
         DebugGroup group = destination.group();
         if (group == DebugGroups.HELP) {
             return appendHelp(destination, plain);
@@ -88,7 +96,7 @@ final class VanillaDebugText {
                 return true; // The translatable group title already identifies the target.
             }
             if (!plain.startsWith("#") && plain.contains(":") && Identifier.tryParse(plain) != null) {
-                row(destination, "registry_id", DebugTextParser.formattedText(line));
+                row(destination, "registry_id", formatted);
                 return true;
             }
             return false; // State property names and colors are supplied by the block or fluid.
@@ -105,7 +113,12 @@ final class VanillaDebugText {
             row(destination, "fps", match.group(1));
             row(destination, "frame_limit", match.group(2).equals("inf")
                 ? Component.translatable("clear_f3.value.unlimited") : Component.literal(match.group(2)));
-            if (!match.group(3).isBlank()) row(destination, "presentation", match.group(3).strip());
+            String details = match.group(3).stripLeading();
+            if (!details.isEmpty()) {
+                // Keep inline styles such as the red GPU warning, including on indented lines.
+                int end = visible.stripTrailing().length();
+                row(destination, "presentation", DebugTextParser.slice(formatted, end - details.length(), end));
+            }
             return true;
         }
         match = VERSION.matcher(plain);
@@ -127,7 +140,13 @@ final class VanillaDebugText {
         if (group == DebugGroups.SERVER && appendServer(destination, plain)) return true;
         match = PERFORMANCE.matcher(plain);
         if (group == DebugGroups.PERFORMANCE_IMPACTORS && match.matches()) {
-            row(destination, "transparency", Component.translatable("clear_f3.value." + (match.group(1) == null ? "disabled" : "enabled")));
+            String mode = match.group(1);
+            if (mode != null && !mode.equals("improved-transparency")) {
+                destination.addRow(new DebugRow(Component.translatable("options.graphics"),
+                    Component.translatable("options.graphics." + mode)).withColorKey("clear_f3.row.presentation"));
+            } else {
+                row(destination, "transparency", Component.translatable("clear_f3.value." + (mode == null ? "disabled" : "enabled")));
+            }
             row(destination, "clouds", Component.translatable("clear_f3.value." + (match.group(2) == null ? "disabled" : match.group(2).equals("fast-clouds") ? "fast" : "fancy")));
             row(destination, "biome_blend", match.group(3));
             return true;
@@ -272,7 +291,15 @@ final class VanillaDebugText {
             return true;
         }
         if (line.startsWith("To edit: press ")) {
-            row(destination, "edit_debug", line.substring("To edit: press ".length()));
+            String keys = line.substring("To edit: press ".length());
+            String separator = ". For help: press ";
+            int split = keys.indexOf(separator);
+            if (split < 0) {
+                row(destination, "edit_debug", keys);
+            } else {
+                row(destination, "edit_debug", keys.substring(0, split));
+                row(destination, "help", keys.substring(split + separator.length()));
+            }
             return true;
         }
         Matcher old = OLD_CHARTS.matcher(line);
@@ -305,7 +332,7 @@ final class VanillaDebugText {
     private static void chart(DebugGroupContents destination, String shortcut, String chart, String visibility) {
         String name = switch (chart) {
             case "Profiler" -> "profiler";
-            case "FPS + TPS" -> "fps_tps";
+            case "FPS + TPS", "fps + tps" -> "fps_tps";
             case "Bandwidth + Ping" -> "network";
             case "Ping" -> "ping";
             case "Lightmap" -> "lightmap";

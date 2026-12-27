@@ -156,6 +156,9 @@ public final class DebugAdapter
      * @return the destination of the current line
      */
     private DebugGroup legacyGroup(String line, DebugGroup previous, boolean leftSide) {
+        if (leftSide && VanillaDebugText.isDimensionLine(line)) {
+            return DebugGroups.POSITION;
+        }
         if (line.startsWith("Minecraft ")) {
             return DebugGroups.RIGHT_PRIORITY;
         }
